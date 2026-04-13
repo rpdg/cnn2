@@ -53,13 +53,15 @@ class MultiScaleStem(nn.Module):
         self.conv7 = nn.Conv2d(1, 32, kernel_size=7, padding=3, bias=False)
         self.bn = nn.BatchNorm2d(64)
         self.relu = nn.ReLU(inplace=True)
+        self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
 
     def forward(self, x):
         x3 = self.conv3(x)
         x5 = self.conv5(x)
         x7 = self.conv7(x)
         out = torch.cat([x3, x5, x7], dim=1) # 融合输出 64 个通道，匹配 ResNet
-        return self.relu(self.bn(out)) #经过三卷积，融合，bn，relu
+        out = self.relu(self.bn(out))
+        return self.maxpool(out)  # 降采样，匹配 ResNet 预训练权重的空间尺度
 
 # --- MSR-PNet 主体架构 ---
 class MSRPNet(nn.Module):
@@ -102,7 +104,6 @@ class MSRPNet(nn.Module):
     def forward(self, x):
         # 骨干特征提取
         x = self.stem(x)
-    #     x = resnet.maxpool(x) if hasattr(resnet, 'maxpool') else nn.MaxPool2d(kernel_size=3, stride=2, padding=1)(x)
         x = self.layer1(x)
         x = self.layer2(x)
         x = self.layer3(x)
